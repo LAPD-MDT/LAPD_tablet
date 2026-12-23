@@ -51,17 +51,30 @@ $("loginbtn").onclick=async()=>{if(!ready()){msg($("loginmsg"),"Uzupełnij ADMIN
  catch(e){msg($("loginmsg"),"Nie udało się zalogować. Sprawdź login, hasło i konfigurację konta.");}
  finally{$("loginbtn").disabled=false;$("loginbtn").textContent="Zaloguj się"}
 };
-async function loadApp(){const {data:{user}}=await client().auth.getUser();if(!user)return;
+async function loadApp(){
+ const {data:{user}}=await client().auth.getUser();
+ if(!user)return;
+
  const {data,error}=await client().from("profiles").select("*").eq("id",user.id).single();
-if(error||!data||data.active!==true){
+
+ if(error||!data||data.active!==true){
   await client().auth.signOut();
-  msg($("loginmsg"), error
-    ? "Błąd profilu: "+error.message
-    : !data
-      ? "Nie znaleziono profilu administratora."
-      : "Profil istnieje, ale active nie jest true.");
+  msg($("loginmsg"),error
+   ?"Błąd profilu: "+error.message
+   :!data
+    ?"Nie znaleziono profilu administratora."
+    :"Profil istnieje, ale active nie jest true.");
   return;
-}
+ }
+
+ profile=data;
+ $("login").classList.add("hidden");
+ $("app").classList.remove("hidden");
+ $("userbox").classList.remove("hidden");
+ $("toplogin").textContent=profile.login+" · "+(profile.badge||"bez odznaki");
+ $("toprole").textContent=profile.role==="admin"?"Administrator":"Funkcjonariusz";
+ renderTabs();
+ render();
 }
 function renderTabs(){let names=[["dashboard","⌂  Pulpit"],["citation","▤  Mandat / raport"],["history","⚖  Moje sprawy"]];if(profile.role==="admin")names.push(["admin","♟  Zarządzanie personelem"]);$("tabs").innerHTML=names.map(([id,n])=>`<button class="${tab===id?'active':''}" onclick="tab='${id}';renderTabs();render()">${n}</button>`).join("")}
 async function logout(){await client().auth.signOut();location.reload()}
