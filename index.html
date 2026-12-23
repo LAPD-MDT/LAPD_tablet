@@ -433,7 +433,7 @@ async function dashboard(){
       </div>
       <div class="panel">
         <div class="section-head"><h2>Ostatnie sprawy</h2><span class="eyebrow">Baza MDT</span></div>
-        ${tableCases(cases)}
+        ${tableCases(cases,false)}
       </div>
     </div>
     <aside class="panel">
@@ -460,6 +460,7 @@ function activityList(rows){
     user_login:"Zalogował się do MDT",
     user_logout:"Wylogował się z MDT",
     case_created:"Wypisał mandat / raport",
+    case_deleted:"Usunął sprawę / mandat",
     created_user:"Utworzył konto",
     tariff_added:"Dodał mandat do taryfikatora",
     tariff_updated:"Edytował mandat w taryfikatorze",
@@ -478,6 +479,8 @@ function activityList(rows){
       if(d.fine!==undefined)parts.push(money(d.fine)+"$");
       if(d.jail!==undefined)parts.push((d.jail||0)+" mies.");
       info=parts.join(" · ");
+    }else if(l.action==="case_deleted"){
+      info=`Podejrzany: ${esc(d.subject||"—")}${d.case_no?" · Sprawa: "+esc(d.case_no):""}`;
     }else if(l.action==="created_user"){
       info=`Login: ${esc(d.login||"—")} · Rola: ${esc(d.role||"—")}${d.badge?" · Odznaka: "+esc(d.badge):""}`;
     }else if(l.action==="tariff_added"||l.action==="tariff_updated"){
@@ -578,12 +581,21 @@ async function saveCase(){
 
 async function history(){
   const {data,error}=await client().from("cases").select("*").eq("officer_id",profile.id).order("created_at",{ascending:false});
-  $("view").innerHTML=`<div class="panel"><div class="eyebrow">Dokumentacja</div><h2>Moje sprawy</h2>${error?esc(error.message):tableCases(data||[])}</div>`;
+  $("view").innerHTML=`<div class="panel"><div class="eyebrow">Dokumentacja</div><h2>Moje sprawy</h2>${error?esc(error.message):tableCases(data||[],false)}</div>`;
 }
 
-function tableCases(rows){
+function tableCases(rows,canDelete=false){
   if(!rows.length)return '<div class="empty">Brak zapisanych spraw.</div>';
-  return `<div class="tablewrap"><table><thead><tr><th>Data</th><th>Sprawa</th><th>Osoba</th><th>Grzywna</th><th>Więzienie</th><th>Funkcjonariusz</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.created_at?new Date(r.created_at).toLocaleString("pl-PL"):"—"}</td><td><span class="pill">${esc(r.case_no||"—")}</span></td><td><b>${esc(r.subject)}</b></td><td><span class="pill gold">${money(r.fine)}$</span></td><td>${r.jail||0} mies.</td><td>${esc(r.officer_login)} (${esc(r.badge||"—")})</td></tr>`).join("")}</tbody></table></div>`;
+  return `<div class="tablewrap"><table><thead><tr><th>Data</th><th>Sprawa</th><th>Osoba</th><th>Grzywna</th><th>Więzienie</th><th>Funkcjonariusz</th>${canDelete?"<th>Akcje</th>":""}</tr></thead><tbody>${rows.map(r=>`<tr><td>${r.created_at?new Date(r.created_at).toLocaleString("pl-PL"):"—"}</td><td><span class="pill">${esc(r.case_no||"—")}</span></td><td><b>${esc(r.subject)}</b></td><td><span class="pill gold">${money(r.fine)}$</span></td><td>${r.jail||0} mies.</td><td>${esc(r.officer_login)} (${esc(r.badge||"—")})</td>${canDelete?`<td><button class="danger" style="padding:6px 10px;font-size:11px" onclick="deleteCase('${esc(r.id)}','${esc(r.subject)}','${esc(r.case_no||"")}')">Usuń</button></td>`:""}</tr>`).join("")}</tbody></table></div>`;
+}
+
+async function deleteCase(id,subject,caseNo){
+  if(!confirm(`Na pewno usunąć sprawę ${caseNo||id} (${subject})?`))return;
+  const {error}=await client().from("cases").delete().eq("id",id);
+  if(error){alert("Błąd usuwania: "+error.message);return}
+  await logAction("case_deleted",{id,subject,case_no:caseNo});
+  if(tab==="admin")await Promise.all([loadAllCases(),loadLogs()]);
+  else dashboard();
 }
 
 async function admin(){
@@ -761,7 +773,7 @@ async function loadLogs(){
 
 async function loadAllCases(){
   const {data,error}=await client().from("cases").select("*").order("created_at",{ascending:false}).limit(100);
-  $("allcases").innerHTML=error?esc(error.message):tableCases(data||[]);
+  $("allcases").innerHTML=error?esc(error.message):tableCases(data||[],true);
 }
 
 async function logAction(action,details={}){
