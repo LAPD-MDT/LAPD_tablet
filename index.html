@@ -42,7 +42,7 @@ const $=id=>document.getElementById(id);
 function msg(el,s){el.textContent=s;el.classList.remove("hidden")}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function emailFor(login){const clean=login.trim().toLowerCase();return clean==="admin"?ADMIN_EMAIL.trim().toLowerCase():clean+"@lapd.local"}
-function ready(){return SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY&&!!ADMIN_EMAIL.startsWith("WSTAW_")&&ADMIN_EMAIL.includes("@")}
+function ready(){return SUPABASE_URL.startsWith("https://")&&!!SUPABASE_ANON_KEY&&!!ADMIN_EMAIL&&!ADMIN_EMAIL.startsWith("WSTAW_")&&ADMIN_EMAIL.includes("@")}
 function client(){if(!sb)sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);return sb}
 $("loginbtn").onclick=async()=>{if(!ready()){msg($("loginmsg"),"Uzupełnij ADMIN_EMAIL w konfiguracji pliku index.html.");return}
  const login=$("loginname").value.trim(),password=$("password").value;if(!login||!password){msg($("loginmsg"),"Wpisz login i hasło.");return}
